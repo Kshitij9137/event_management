@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Welcome, {{ user.org_name }}</h1>
+    <a class="btn btn-primary" href="{% url 'events:create' %}">+ Create new event</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card shadow-sm"><div class="card-body">
+        <div class="text-muted small">Total events</div><div class="fs-2 fw-bold">{{ total_events }}</div>
+    </div></div></div>
+    <div class="col-md-4"><div class="card shadow-sm"><div class="card-body">
+        <div class="text-muted small">Active events</div><div class="fs-2 fw-bold">{{ active_events }}</div>
+    </div></div></div>
+    <div class="col-md-4"><div class="card shadow-sm"><div class="card-body">
+        <div class="text-muted small">Total registrations</div><div class="fs-2 fw-bold">&mdash;</div>
+        <div class="small text-muted">Coming in Phase 2</div>
+    </div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card shadow-sm"><div class="card-header fw-semibold">Upcoming events</div>
+            <ul class="list-group list-group-flush">
+                {% for event in upcoming_events %}
+                    <li class="list-group-item d-flex justify-content-between">
+                        <a href="{% url 'events:detail' event.id %}">{{ event.name }}</a>
+                        <span class="text-muted small">{{ event.event_date|date:"d M Y" }}</span>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-muted">No upcoming events yet. Create your first one!</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card shadow-sm"><div class="card-header fw-semibold">Past events</div>
+            <ul class="list-group list-group-flush">
+                {% for event in past_events %}
+                    <li class="list-group-item d-flex justify-content-between">
+                        <a href="{% url 'events:detail' event.id %}">{{ event.name }}</a>
+                        <span class="text-muted small">{{ event.event_date|date:"d M Y" }}</span>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-muted">No past events.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mt-3">
+    <div class="card-header fw-semibold">Recent registrations</div>
+    <div class="card-body text-muted">Registrations will appear here once Phase 2 is built.</div>
+</div>
+{% endblock %}

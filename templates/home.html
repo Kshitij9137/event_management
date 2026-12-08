@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="text-center py-5">
+    <h1 class="display-5 fw-bold">Create events. Collect registrations.</h1>
+    <p class="lead text-muted">Build a landing page, design your form and manage participants, all free.</p>
+    {% if user.is_authenticated %}
+        <a class="btn btn-primary btn-lg" href="{% url 'events:dashboard' %}">Go to dashboard</a>
+    {% else %}
+        <a class="btn btn-primary btn-lg" href="{% url 'accounts:signup' %}">Get started</a>
+    {% endif %}
+</div>
+{% endblock %}
