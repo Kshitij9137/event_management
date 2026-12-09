@@ -3,9 +3,10 @@ from django.urls import reverse
 
 from config.testing import make_event, make_org
 from events.models import Event
+from registrations.forms import build_registration_form
 
-from .forms import LandingPageForm
-from .models import PageSection
+from .forms import LandingPageForm, RegistrationFieldForm
+from .models import PageSection, RegistrationField
 from .services import ensure_event_builder
 
 
@@ -148,3 +149,88 @@ class BuilderTests(TestCase):
             response, "<script>alert(1)</script>"
         )
         self.assertContains(response, "&lt;script&gt;")
+
+    def test_modern_template_is_used_for_public_page(self):
+        self.event.status = Event.Status.PUBLISHED
+        self.event.save()
+        self.landing.template_style = "modern"
+        self.landing.save()
+        response = self.client.get(
+            reverse("registrations:event_page", args=[self.event.slug])
+        )
+        self.assertTemplateUsed(response, "public/event_page_modern.html")
+
+    def test_section_reorder_rejects_ids_from_another_event(self):
+        first = self.landing.sections.first()
+        second = PageSection.objects.create(
+            landing_page=self.landing,
+            section_type="faqs",
+            title="FAQ",
+            content={"entries": []},
+            position=1,
+        )
+        other_event = make_event(self.org, name="Other")
+        other_landing = ensure_event_builder(other_event)
+        foreign = other_landing.sections.first()
+        self.client.force_login(self.org)
+        self.client.post(
+            reverse("builder:section_reorder", args=[self.event.id]),
+            {"ordered_ids": f"{second.id},{foreign.id}"},
+        )
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((first.position, second.position), (0, 1))
+
+    def test_section_reorder_saves_the_submitted_sequence(self):
+        first = self.landing.sections.first()
+        second = PageSection.objects.create(
+            landing_page=self.landing,
+            section_type="faqs",
+            title="FAQ",
+            content={"entries": []},
+            position=1,
+        )
+        self.client.force_login(self.org)
+        response = self.client.post(
+            reverse("builder:section_reorder", args=[self.event.id]),
+            {"ordered_ids": f"{second.id},{first.id}"},
+        )
+        self.assertEqual(response.status_code, 302)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((second.position, first.position), (0, 1))
+
+    def test_numeric_registration_field_limits_must_be_ordered(self):
+        form = RegistrationFieldForm(
+            {
+                "label": "Age",
+                "field_type": "number",
+                "is_required": "on",
+                "min_value": "20",
+                "max_value": "10",
+                "options_text": "",
+            },
+            instance=RegistrationField(event=self.event),
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("max_value", form.errors)
+
+    def test_registration_text_limits_apply_to_public_form(self):
+        limited = RegistrationField.objects.create(
+            event=self.event,
+            label="Short bio",
+            field_type="text",
+            is_required=True,
+            min_value=3,
+            max_value=5,
+            position=3,
+        )
+        form_class = build_registration_form(self.event)
+        form = form_class(
+            {
+                "ticket_category": "",
+                f"field_{limited.id}": "ab",
+            }
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn(f"field_{limited.id}", form.errors)

@@ -16,7 +16,10 @@
     <h2 class="h6">Submitted answers</h2>
     <dl class="row mb-0">
         {% for answer in answers %}
-            <dt class="col-sm-4">{{ answer.label }}</dt><dd class="col-sm-8">{{ answer.value }}</dd>
+            <dt class="col-sm-4">{{ answer.label }}</dt>
+            <dd class="col-sm-8">
+                {% if answer.download_url %}<a href="{{ answer.download_url }}">Download uploaded image</a>{% else %}{{ answer.value }}{% endif %}
+            </dd>
         {% empty %}
             <dd class="col-12 text-muted">No answers stored.</dd>
         {% endfor %}

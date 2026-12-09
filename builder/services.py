@@ -85,6 +85,24 @@ def move_item(item, siblings, direction):
                 obj.save(update_fields=["position"])
 
 
+def reorder_items(siblings, ordered_ids):
+    items = list(siblings.order_by("position", "id"))
+    current_ids = [item.pk for item in items]
+    if (
+        len(ordered_ids) != len(current_ids)
+        or len(set(ordered_ids)) != len(ordered_ids)
+        or set(ordered_ids) != set(current_ids)
+    ):
+        raise ValueError("The submitted order does not match these items.")
+    by_id = {item.pk: item for item in items}
+    with transaction.atomic():
+        for position, item_id in enumerate(ordered_ids):
+            item = by_id[item_id]
+            if item.position != position:
+                item.position = position
+                item.save(update_fields=["position"])
+
+
 def add_section(landing, section_type):
     config = SECTION_CONFIG[section_type]
     content = {} if config["kind"] == "single" else {"entries": []}

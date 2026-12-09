@@ -28,11 +28,15 @@
         </form>
     </div>
     <div class="col-lg-6">
+        <form id="section-order-form" method="post" action="{% url 'builder:section_reorder' event.id %}" class="d-none">
+            {% csrf_token %}<input type="hidden" name="ordered_ids">
+        </form>
         <div class="card shadow-sm"><div class="card-body">
             <h2 class="h5">Page sections</h2>
-            <p class="text-muted small">Sections appear on the page in this order. Empty sections are hidden from visitors.</p>
+            <p class="text-muted small">Drag sections to reorder them. Empty sections are hidden from visitors.</p>
+            <div data-sortable data-sortable-form="section-order-form">
             {% for row in section_rows %}
-                <div class="d-flex flex-wrap justify-content-between align-items-center border rounded p-2 mb-2 {% if not row.obj.is_visible %}bg-light text-muted{% endif %}">
+                <div draggable="true" data-sortable-item data-id="{{ row.obj.id }}" class="d-flex flex-wrap justify-content-between align-items-center border rounded p-2 mb-2 {% if not row.obj.is_visible %}bg-light text-muted{% endif %}" style="cursor: grab">
                     <div>
                         <strong>{{ row.obj.title }}</strong>
                         <span class="badge text-bg-light border">{{ row.obj.get_section_type_display }}</span>
@@ -50,6 +54,7 @@
             {% empty %}
                 <p class="text-muted">No sections yet. Add one below.</p>
             {% endfor %}
+            </div>
             <hr>
             <form method="post" action="{% url 'builder:section_add' event.id %}" class="d-flex gap-2">
                 {% csrf_token %}

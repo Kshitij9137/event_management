@@ -19,6 +19,7 @@
                 {% if user.is_authenticated %}
                     <li class="nav-item"><a class="nav-link" href="{% url 'events:dashboard' %}">Dashboard</a></li>
                     <li class="nav-item"><a class="nav-link" href="{% url 'events:list' %}">My Events</a></li>
+                    {% if user.is_staff %}<li class="nav-item"><a class="nav-link" href="{% url 'siteadmin:dashboard' %}">Site admin</a></li>{% endif %}
                 {% endif %}
             </ul>
             <div class="d-flex align-items-center gap-2">

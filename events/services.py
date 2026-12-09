@@ -5,6 +5,8 @@ from .models import Event
 
 def get_registration_block_reason(event, now=None):
     now = now or timezone.now()
+    if event.is_taken_down:
+        return "This event is no longer available."
     if event.status != Event.Status.PUBLISHED:
         return "This event is not open for registration."
     if event.is_past:
@@ -50,3 +52,9 @@ def cancel_event(event):
     event.status = Event.Status.CANCELLED
     event.save(update_fields=["status", "updated_at"])
     return True, "Event cancelled."
+
+
+def take_down_event(event):
+    event.is_taken_down = True
+    event.save(update_fields=["is_taken_down", "updated_at"])
+    return True, "The public event page has been taken down."

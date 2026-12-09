@@ -31,6 +31,13 @@
 </div>
 
 <div class="card shadow-sm mb-3"><div class="card-body">
+    <h2 class="h6">Registrations over time</h2>
+    <canvas id="registration-chart" aria-label="Registrations per day" role="img"></canvas>
+</div></div>
+{{ chart_labels|json_script:"registration-chart-labels" }}
+{{ chart_values|json_script:"registration-chart-values" }}
+
+<div class="card shadow-sm mb-3"><div class="card-body">
     {% if form.errors %}
         <div class="alert alert-danger py-2">
             {% for field in form %}{% for error in field.errors %}<div>{{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
@@ -89,4 +96,16 @@
         {% endif %}
     </div>
 {% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+    const labels = JSON.parse(document.getElementById("registration-chart-labels").textContent);
+    const values = JSON.parse(document.getElementById("registration-chart-values").textContent);
+    new Chart(document.getElementById("registration-chart"), {
+        type: "line",
+        data: { labels: labels, datasets: [{ label: "Registrations", data: values, borderColor: "#2563eb", backgroundColor: "#2563eb22", fill: true, tension: 0.25 }] },
+        options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+</script>
 {% endblock %}

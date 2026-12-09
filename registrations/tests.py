@@ -1,7 +1,11 @@
 import datetime
+import io
+import tempfile
+from urllib.parse import urlparse
 
 from django.core import mail
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -9,8 +13,18 @@ from builder.models import RegistrationField
 from builder.services import ensure_event_builder
 from config.testing import make_event, make_org
 from events.models import Event, TicketCategory
+from PIL import Image
 
 from .models import Registration
+from .services import private_upload_storage
+from .tickets import ticket_download_url, ticket_verification_url
+
+
+def png_upload(name="proof.png"):
+    image = Image.new("RGB", (4, 4), color="blue")
+    output = io.BytesIO()
+    image.save(output, format="PNG")
+    return SimpleUploadedFile(name, output.getvalue(), content_type="image/png")
 
 
 class RegistrationTests(TestCase):
@@ -61,6 +75,110 @@ class RegistrationTests(TestCase):
         )
         self.assertEqual(registration.answers[0]["label"], "Full Name")
         self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Download your ticket", mail.outbox[0].body)
+
+    def test_signed_ticket_link_returns_pdf_and_rejects_bad_token(self):
+        self.submit()
+        registration = Registration.objects.get()
+        url = ticket_download_url(registration)
+        response = self.client.get(urlparse(url).path)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(b"".join(response.streaming_content).startswith(b"%PDF"))
+        response.close()
+
+        verify_path = urlparse(
+            ticket_verification_url(registration)
+        ).path
+        self.assertContains(
+            self.client.get(verify_path), "Valid ticket"
+        )
+        invalid_path = urlparse(url).path.rsplit("/", 2)[0] + "/invalid/"
+        self.assertEqual(self.client.get(invalid_path).status_code, 404)
+
+    def test_registration_upload_is_private_and_owner_download_is_protected(self):
+        field = RegistrationField.objects.create(
+            event=self.event,
+            label="ID image",
+            field_type="file",
+            is_required=True,
+            position=5,
+        )
+        with tempfile.TemporaryDirectory() as private_root:
+            with override_settings(PRIVATE_UPLOAD_ROOT=private_root):
+                response = self.submit(
+                    "image@test.com",
+                    **{f"field_{field.id}": png_upload()},
+                )
+                self.assertEqual(response.status_code, 302)
+                registration = Registration.objects.get()
+                answer = next(
+                    row
+                    for row in registration.answers
+                    if row["field_id"] == field.id
+                )
+                stored_name = answer["value"]
+                self.assertTrue(private_upload_storage().exists(stored_name))
+
+                file_url = reverse(
+                    "registrations:participant_file",
+                    args=[self.event.id, registration.id, field.id],
+                )
+                self.assertEqual(self.client.get(file_url).status_code, 302)
+                self.client.force_login(self.org)
+                download = self.client.get(file_url)
+                self.assertEqual(download.status_code, 200)
+                self.assertTrue(download["Content-Disposition"].startswith("attachment"))
+                download.close()
+
+                detail = self.client.get(
+                    reverse(
+                        "registrations:participant_detail",
+                        args=[self.event.id, registration.id],
+                    )
+                )
+                self.assertContains(detail, "Download uploaded image")
+                self.assertNotContains(detail, stored_name)
+                csv_response = self.client.get(
+                    reverse(
+                        "registrations:participants_export",
+                        args=[self.event.id],
+                    )
+                )
+                csv_text = csv_response.content.decode("utf-8-sig")
+                self.assertIn("Uploaded image", csv_text)
+                self.assertNotIn(stored_name, csv_text)
+
+                other = make_org("other@test.com", "Other")
+                self.client.force_login(other)
+                self.assertEqual(self.client.get(file_url).status_code, 404)
+
+    def test_invalid_registration_upload_is_rejected(self):
+        field = RegistrationField.objects.create(
+            event=self.event,
+            label="ID image",
+            field_type="file",
+            is_required=True,
+            position=5,
+        )
+        self.submit(
+            "bad-image@test.com",
+            **{
+                f"field_{field.id}": SimpleUploadedFile(
+                    "proof.txt", b"not an image", content_type="text/plain"
+                )
+            },
+        )
+        self.assertEqual(Registration.objects.count(), 0)
+
+    def test_participant_chart_is_rendered(self):
+        self.submit()
+        self.client.force_login(self.org)
+        response = self.client.get(
+            reverse("registrations:participants", args=[self.event.id])
+        )
+        self.assertContains(response, "registration-chart")
+        self.assertContains(response, "Registrations over time")
 
     def test_draft_event_is_not_public(self):
         self.event.status = Event.Status.DRAFT

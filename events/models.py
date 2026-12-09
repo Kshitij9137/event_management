@@ -46,6 +46,9 @@ class Event(models.Model):
         max_length=20, choices=Status.choices, default=Status.DRAFT
     )
     registrations_closed = models.BooleanField(default=False)
+    promo_video_url = models.URLField(blank=True)
+    is_taken_down = models.BooleanField(default=False)
+    takedown_reason = models.CharField(max_length=255, blank=True)
     registration_start = models.DateTimeField(null=True, blank=True)
     registration_end = models.DateTimeField(null=True, blank=True)
     max_registrations = models.PositiveIntegerField(
@@ -80,7 +83,22 @@ class Event(models.Model):
 
     @property
     def is_active(self):
-        return self.status == self.Status.PUBLISHED and not self.is_past
+        return (
+            self.status == self.Status.PUBLISHED
+            and not self.is_past
+            and not self.is_taken_down
+        )
+
+
+class EventImage(models.Model):
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="images"
+    )
+    image = models.ImageField(upload_to="events/gallery/")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
 
 
 class TicketCategory(models.Model):

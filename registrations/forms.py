@@ -1,7 +1,6 @@
 from django import forms
 
-from builder.models import RegistrationField
-from config.common import BootstrapFormMixin, validate_phone
+from config.common import BootstrapFormMixin, check_image, validate_phone
 from events.models import TicketCategory
 
 
@@ -21,6 +20,11 @@ class TicketChoiceField(forms.ModelChoiceField):
         )
 
 
+class RegistrationImageField(forms.ImageField):
+    def clean(self, value, initial=None):
+        return check_image(super().clean(value, initial))
+
+
 def _make_field(registration_field):
     kwargs = {
         "label": registration_field.label,
@@ -32,10 +36,15 @@ def _make_field(registration_field):
     field_type = registration_field.field_type
 
     if field_type == "text":
-        return forms.CharField(max_length=255, **kwargs)
+        return forms.CharField(
+            min_length=registration_field.min_value,
+            max_length=registration_field.max_value or 255,
+            **kwargs,
+        )
     if field_type == "textarea":
         return forms.CharField(
-            max_length=2000,
+            min_length=registration_field.min_value,
+            max_length=registration_field.max_value or 2000,
             widget=forms.Textarea(attrs={"rows": 3}),
             **kwargs,
         )
@@ -47,7 +56,17 @@ def _make_field(registration_field):
         )
     if field_type == "number":
         return forms.IntegerField(
-            min_value=-10**9, max_value=10**9, **kwargs
+            min_value=(
+                registration_field.min_value
+                if registration_field.min_value is not None
+                else -10**9
+            ),
+            max_value=(
+                registration_field.max_value
+                if registration_field.max_value is not None
+                else 10**9
+            ),
+            **kwargs,
         )
     if field_type == "dropdown":
         return forms.ChoiceField(
@@ -67,6 +86,8 @@ def _make_field(registration_field):
         return forms.DateField(
             widget=forms.DateInput(attrs={"type": "date"}), **kwargs
         )
+    if field_type == "file":
+        return RegistrationImageField(**kwargs)
     return forms.CharField(max_length=255, **kwargs)
 
 

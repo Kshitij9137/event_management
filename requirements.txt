@@ -23,6 +23,7 @@ pydantic_core==2.50.5
 python-dateutil==3.0.0
 python-dotenv==1.2.4
 requests==2.34.2
+reportlab==4.4.10
 six==1.17.0
 sqlparse==0.6.1
 standardwebhooks==1.4.2

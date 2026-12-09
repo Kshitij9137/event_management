@@ -149,8 +149,22 @@ class RegistrationFieldForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = RegistrationField
-        fields = ["label", "field_type", "is_required"]
-        labels = {"is_required": "Mandatory field"}
+        fields = [
+            "label",
+            "field_type",
+            "is_required",
+            "min_value",
+            "max_value",
+        ]
+        labels = {
+            "is_required": "Mandatory field",
+            "min_value": "Minimum length / value",
+            "max_value": "Maximum length / value",
+        }
+        help_texts = {
+            "min_value": "For text fields this is the minimum character count; for numbers, the minimum value.",
+            "max_value": "For text fields this is the maximum character count; for numbers, the maximum value.",
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -194,6 +208,38 @@ class RegistrationFieldForm(BootstrapFormMixin, forms.ModelForm):
         else:
             options = []
         cleaned["options"] = options
+        field_type = cleaned.get("field_type")
+        minimum = cleaned.get("min_value")
+        maximum = cleaned.get("max_value")
+        if field_type not in ("text", "textarea", "number"):
+            if minimum is not None or maximum is not None:
+                self.add_error(
+                    "min_value",
+                    "Length or number limits are not supported for this field type.",
+                )
+        elif field_type in ("text", "textarea"):
+            limit = 2000 if field_type == "textarea" else 255
+            if minimum is not None and minimum < 0:
+                self.add_error("min_value", "Minimum length cannot be negative.")
+            if minimum is not None and minimum > limit:
+                self.add_error(
+                    "min_value",
+                    f"Minimum length cannot exceed {limit}.",
+                )
+            if maximum is not None and not 1 <= maximum <= limit:
+                self.add_error(
+                    "max_value",
+                    f"Maximum length must be between 1 and {limit}.",
+                )
+        elif field_type == "number":
+            if minimum is not None and minimum > 10**9:
+                self.add_error("min_value", "Minimum value is too large.")
+            if maximum is not None and maximum < -(10**9):
+                self.add_error("max_value", "Maximum value is too small.")
+        if minimum is not None and maximum is not None and minimum > maximum:
+            self.add_error(
+                "max_value", "Maximum must be greater than or equal to minimum."
+            )
         return cleaned
 
     def save(self, commit=True):

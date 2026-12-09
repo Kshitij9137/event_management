@@ -1,13 +1,19 @@
 import csv
 import datetime
 import io
+import os
+import uuid
 
+from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
+from django.urls import reverse
 from django.utils import timezone
 
 from builder import services as builder_services
+from config.common import validate_upload_image
 from events.models import Event, TicketCategory
 from events.services import get_registration_block_reason
 
@@ -18,6 +24,10 @@ from .models import Registration
 
 class RegistrationError(Exception):
     pass
+
+
+def private_upload_storage():
+    return FileSystemStorage(location=settings.PRIVATE_UPLOAD_ROOT)
 
 
 def get_ticket_availability(event):
@@ -46,12 +56,14 @@ def get_ticket_availability(event):
     }
 
 
-def _extract_answers(form):
+def _extract_answers(form, saved_uploads):
     name = email = phone = ""
     answers = []
     for registration_field in form.registration_fields:
         value = form.cleaned_data.get(f"field_{registration_field.id}")
-        if isinstance(value, datetime.date):
+        if registration_field.field_type == "file":
+            value = saved_uploads.get(registration_field.id, "")
+        elif isinstance(value, datetime.date):
             value = value.isoformat()
         elif isinstance(value, list):
             value = ", ".join(str(item) for item in value)
@@ -75,6 +87,8 @@ def _extract_answers(form):
 
 
 def register_participant(event_id, form):
+    saved_uploads = {}
+    storage = private_upload_storage()
     try:
         with transaction.atomic():
             event = Event.objects.select_for_update().get(pk=event_id)
@@ -101,7 +115,7 @@ def register_participant(event_id, form):
                     f'Sorry, "{ticket.name}" tickets are sold out.'
                 )
 
-            name, email, phone, answers = _extract_answers(form)
+            name, email, phone, _ = _extract_answers(form, saved_uploads)
             if event.registrations.filter(
                 participant_email=email
             ).exists():
@@ -109,6 +123,23 @@ def register_participant(event_id, form):
                     "This email is already registered for this event."
                 )
 
+            for registration_field in form.registration_fields:
+                if registration_field.field_type != "file":
+                    continue
+                upload = form.cleaned_data.get(
+                    f"field_{registration_field.id}"
+                )
+                if upload:
+                    validate_upload_image(upload)
+                    extension = os.path.splitext(upload.name)[1].lower()
+                    filename = f"{uuid.uuid4().hex}{extension}"
+                    saved_uploads[registration_field.id] = storage.save(
+                        filename, upload
+                    )
+
+            name, email, phone, answers = _extract_answers(
+                form, saved_uploads
+            )
             registration = Registration.objects.create(
                 event=event,
                 ticket_category=ticket,
@@ -122,13 +153,21 @@ def register_participant(event_id, form):
             )
             return registration
     except IntegrityError:
+        for name in saved_uploads.values():
+            storage.delete(name)
         raise RegistrationError(
             "This email is already registered for this event."
         )
     except OperationalError:
+        for name in saved_uploads.values():
+            storage.delete(name)
         raise RegistrationError(
             "We're very busy right now. Please try again in a moment."
         )
+    except Exception:
+        for name in saved_uploads.values():
+            storage.delete(name)
+        raise
 
 
 def get_event_page_context(event, form=None, is_preview=False):
@@ -192,9 +231,23 @@ def display_answers(registration):
             {
                 "label": answer.get("label", ""),
                 "value": (
-                    value
+                    "Uploaded image"
+                    if answer.get("type") == "file" and value
+                    else value
                     if value not in (None, "")
                     else "-"
+                ),
+                "download_url": (
+                    reverse(
+                        "registrations:participant_file",
+                        args=[
+                            registration.event_id,
+                            registration.id,
+                            answer.get("field_id"),
+                        ],
+                    )
+                    if answer.get("type") == "file" and value
+                    else ""
                 ),
             }
         )
@@ -253,7 +306,11 @@ def export_registrations_csv(event, queryset):
     )
     for registration in registrations:
         answers = {
-            answer.get("field_id"): answer.get("value")
+            answer.get("field_id"): (
+                "Uploaded image"
+                if answer.get("type") == "file" and answer.get("value")
+                else answer.get("value")
+            )
             for answer in registration.answers
         }
         registered_at = timezone.localtime(
@@ -270,8 +327,7 @@ def export_registrations_csv(event, queryset):
                     registration.ticket_category.name,
                     registered_at,
                     *[
-                        answers.get(field_id, "")
-                        for field_id in columns
+                        answers.get(field_id, "") for field_id in columns
                     ],
                 ]
             ]

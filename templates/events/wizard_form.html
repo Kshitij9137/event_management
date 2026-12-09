@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width: 760px">
+    <a href="{% if event %}{% url 'events:detail' event.id %}{% else %}{% url 'events:list' %}{% endif %}" class="small">&larr; Cancel</a>
+    <h1 class="h3 mt-2">{{ title }}</h1>
+    <ol class="breadcrumb mb-4">
+        {% for number in steps %}
+            <li class="breadcrumb-item {% if number == step %}active{% endif %}">
+                Step {{ number }}{% if number == 1 %}: Event details{% elif number == 2 %}: Organizer and media{% else %}: Registration{% endif %}
+            </li>
+        {% endfor %}
+    </ol>
+    {% if step == 2 and gallery %}
+        <div class="card shadow-sm mb-3"><div class="card-body">
+            <h2 class="h6">Uploaded gallery images</h2>
+            <div class="row g-2">
+                {% for image in gallery %}
+                    <div class="col-6 col-md-3">
+                        <img src="{{ image.image.url }}" class="img-fluid rounded" alt="Event gallery image">
+                        <form method="post" action="{% url 'events:image_delete' event.id image.id %}" class="mt-1">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-outline-danger w-100" type="submit">Remove</button>
+                        </form>
+                    </div>
+                {% endfor %}
+            </div>
+        </div></div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="card shadow-sm"><div class="card-body">
+            {% include "partials/_form_fields.html" with form=form %}
+            <div class="d-flex justify-content-between">
+                {% if step > 1 %}
+                    <a class="btn btn-outline-secondary" href="{% url 'events:create_step' event.id step|add:'-1' %}">Back</a>
+                {% else %}
+                    <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel</a>
+                {% endif %}
+                <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
+            </div>
+        </div></div>
+    </form>
+</div>
+{% endblock %}

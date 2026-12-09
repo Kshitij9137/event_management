@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count, RestrictedError
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -12,9 +12,35 @@ from registrations.models import Registration
 from registrations.services import get_ticket_availability
 
 from . import services
-from .forms import EventForm, TicketCategoryForm
-from .models import Event
+from .forms import (
+    MAX_GALLERY_IMAGES,
+    EventForm,
+    STEP_FIELDS,
+    TicketCategoryForm,
+)
+from .models import Event, EventImage
 from .permissions import get_event_ticket_or_404, get_owned_event_or_404
+
+
+def _save_event_form(form, event, user):
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(
+            pk=event.pk, organization=user
+        )
+        uploads = form.cleaned_data.get("gallery") or []
+        if event.images.count() + len(uploads) > MAX_GALLERY_IMAGES:
+            form.add_error(
+                "gallery",
+                f"An event can have at most {MAX_GALLERY_IMAGES} extra images.",
+            )
+            return None
+        for field_name in form._meta.fields:
+            if field_name in form.cleaned_data:
+                setattr(
+                    event, field_name, form.cleaned_data[field_name]
+                )
+        form.instance = event
+        return form.save()
 
 
 @login_required
@@ -25,7 +51,9 @@ def dashboard(request):
     context = {
         "total_events": events.count(),
         "active_events": events.filter(
-            status=Event.Status.PUBLISHED, event_date__gte=today
+            status=Event.Status.PUBLISHED,
+            event_date__gte=today,
+            is_taken_down=False,
         ).count(),
         "upcoming_events": (
             events.exclude(status=Event.Status.CANCELLED)
@@ -54,30 +82,87 @@ def event_list(request):
 @login_required
 def event_create(request):
     if request.method == "POST":
-        form = EventForm(request.POST, request.FILES)
+        form = EventForm(request.POST, request.FILES, only=STEP_FIELDS[1])
         if form.is_valid():
-            with transaction.atomic():
-                event = form.save(commit=False)
-                event.organization = request.user
-                event.save()
-                ensure_event_builder(event)
-            messages.success(
-                request,
-                "Event created. Next, add ticket categories and build your page.",
+            event = form.save(commit=False)
+            event.organization = request.user
+            event.organizer_name = request.user.org_name
+            event.contact_email = request.user.email
+            event.save()
+            ensure_event_builder(event)
+            return redirect(
+                "events:create_step", event_id=event.id, step=2
             )
-            return redirect("events:detail", event_id=event.id)
     else:
-        form = EventForm()
+        form = EventForm(only=STEP_FIELDS[1])
     return render(
         request,
-        "form_page.html",
+        "events/wizard_form.html",
         {
-            "title": "Create a new event",
-            "submit_label": "Create event",
+            "title": "Create event",
+            "step": 1,
+            "steps": (1, 2, 3),
+            "submit_label": "Save and continue",
             "form": form,
             "cancel_url": "/dashboard/events/",
         },
     )
+
+
+@login_required
+def event_create_step(request, event_id, step):
+    if step not in (2, 3):
+        raise Http404("Unknown event creation step")
+    event = get_owned_event_or_404(request, event_id)
+    if request.method == "POST":
+        form = EventForm(
+            request.POST,
+            request.FILES,
+            instance=event,
+            only=STEP_FIELDS[step],
+        )
+        if form.is_valid():
+            saved_event = _save_event_form(form, event, request.user)
+            if saved_event:
+                event = saved_event
+                if step == 2:
+                    return redirect(
+                        "events:create_step", event_id=event.id, step=3
+                    )
+                messages.success(
+                    request,
+                    "Event created. Add tickets and publish it when ready.",
+                )
+                return redirect("events:detail", event_id=event.id)
+    else:
+        form = EventForm(instance=event, only=STEP_FIELDS[step])
+    return render(
+        request,
+        "events/wizard_form.html",
+        {
+            "title": f"Create event - step {step}",
+            "event": event,
+            "step": step,
+            "steps": (1, 2, 3),
+            "form": form,
+            "gallery": event.images.all(),
+            "submit_label": (
+                "Save and continue" if step == 2 else "Finish event setup"
+            ),
+            "cancel_url": f"/dashboard/events/{event.id}/",
+        },
+    )
+
+
+@login_required
+@require_POST
+def event_image_delete(request, event_id, image_id):
+    event = get_owned_event_or_404(request, event_id)
+    image = get_object_or_404(EventImage, pk=image_id, event=event)
+    image.image.delete(save=False)
+    image.delete()
+    messages.success(request, "Gallery image removed.")
+    return redirect("events:create_step", event_id=event.id, step=2)
 
 
 @login_required
@@ -100,9 +185,10 @@ def event_edit(request, event_id):
     if request.method == "POST":
         form = EventForm(request.POST, request.FILES, instance=event)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Event updated.")
-            return redirect("events:detail", event_id=event.id)
+            saved_event = _save_event_form(form, event, request.user)
+            if saved_event:
+                messages.success(request, "Event updated.")
+                return redirect("events:detail", event_id=event.id)
     else:
         form = EventForm(instance=event)
     return render(
@@ -147,6 +233,7 @@ EVENT_ACTIONS = {
     "close": services.close_registrations,
     "reopen": services.reopen_registrations,
     "cancel": services.cancel_event,
+    "takedown": services.take_down_event,
 }
 
 

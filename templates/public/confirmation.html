@@ -17,6 +17,7 @@
                 <div class="small text-muted">Your registration ID</div>
                 <div class="fs-3 fw-bold">{{ registration.registration_id }}</div>
             </div>
+            <a class="btn btn-primary mb-3" href="{{ ticket_url }}">Download your PDF ticket</a>
             <dl class="row text-start">
                 <dt class="col-5">Event</dt><dd class="col-7">{{ event.name }}</dd>
                 <dt class="col-5">Ticket</dt><dd class="col-7">{{ registration.ticket_category.name }}</dd>

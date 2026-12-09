@@ -6,11 +6,12 @@
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
     <div>
         <h1 class="h3 mb-1">{{ event.name }}
-            {% if event.status == "published" %}<span class="badge text-bg-success fs-6">Published</span>
+            {% if event.is_taken_down %}<span class="badge text-bg-danger fs-6">Taken down</span>
+            {% elif event.status == "published" %}<span class="badge text-bg-success fs-6">Published</span>
             {% elif event.status == "cancelled" %}<span class="badge text-bg-danger fs-6">Cancelled</span>
             {% else %}<span class="badge text-bg-secondary fs-6">Draft</span>{% endif %}
         </h1>
-        {% if event.status == "published" %}
+        {% if event.status == "published" and not event.is_taken_down %}
             <div class="text-muted">Public link: <code>{{ request.scheme }}://{{ request.get_host }}{% url 'registrations:event_page' event.slug %}</code></div>
         {% else %}
             <div class="text-muted">Publish the event to get its public link.</div>
@@ -36,7 +37,7 @@
     <a class="btn btn-outline-dark" href="{% url 'builder:form' event.id %}">Registration form</a>
     <a class="btn btn-outline-dark" href="{% url 'registrations:participants' event.id %}">Participants</a>
     <a class="btn btn-outline-secondary" target="_blank" href="{% url 'builder:preview' event.id %}">Preview</a>
-    {% if event.status == "published" %}
+    {% if event.status == "published" and not event.is_taken_down %}
         <a class="btn btn-outline-success" target="_blank" href="{% url 'registrations:event_page' event.slug %}">Open public page</a>
     {% endif %}
 </div>
@@ -105,6 +106,11 @@
             <div class="d-flex flex-wrap gap-2">
                 {% if event.status != "cancelled" %}
                     <form method="post" action="{% url 'events:action' event.id 'cancel' %}" onsubmit="return confirm('Cancel this event? Its public page will go offline.');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Cancel event</button></form>
+                {% endif %}
+                {% if not event.is_taken_down %}
+                    <form method="post" action="{% url 'events:action' event.id 'takedown' %}" onsubmit="return confirm('Take this event page offline?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Take down public page</button></form>
+                {% else %}
+                    <span class="badge text-bg-danger">Public page taken down</span>
                 {% endif %}
                 <a class="btn btn-sm btn-danger" href="{% url 'events:delete' event.id %}">Delete event</a>
             </div>

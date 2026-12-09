@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Site administration{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Site administration</h1>
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card shadow-sm"><div class="card-body"><div class="text-muted small">Events</div><div class="fs-3 fw-bold">{{ event_count }}</div></div></div></div>
+    <div class="col-md-4"><div class="card shadow-sm"><div class="card-body"><div class="text-muted small">Registrations</div><div class="fs-3 fw-bold">{{ registration_count }}</div></div></div></div>
+    <div class="col-md-4"><div class="card shadow-sm"><div class="card-body"><div class="text-muted small">Taken down</div><div class="fs-3 fw-bold">{{ taken_down_count }}</div></div></div></div>
+</div>
+<div class="card shadow-sm"><div class="table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Event</th><th>Organizer</th><th>Status</th><th>Registrations</th><th>Public page</th></tr></thead>
+        <tbody>
+        {% for event in events %}
+            <tr>
+                <td>{{ event.name }}{% if event.takedown_reason %}<div class="small text-muted">{{ event.takedown_reason }}</div>{% endif %}</td>
+                <td>{{ event.organization.email }}</td>
+                <td>{{ event.get_status_display }}</td>
+                <td>{{ event.registration_count }}</td>
+                <td>
+                    {% if event.is_taken_down %}
+                        <form method="post" action="{% url 'siteadmin:event_action' event.id 'restore' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-success" type="submit">Restore</button></form>
+                    {% else %}
+                        <form method="post" action="{% url 'siteadmin:event_action' event.id 'takedown' %}" class="d-flex gap-1">
+                            {% csrf_token %}
+                            <input name="reason" class="form-control form-control-sm" maxlength="255" placeholder="Reason (optional)">
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Take down</button>
+                        </form>
+                    {% endif %}
+                </td>
+            </tr>
+        {% empty %}<tr><td colspan="5" class="text-muted text-center py-4">No events yet.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div></div>
+{% endblock %}

@@ -11,11 +11,14 @@ configure dynamic registration forms, manage ticket capacity, and export partici
 
 - Email-based organization signup, login and logout
 - Event CRUD, publishing, cancellation and registration controls
+- Three-step event creation, multi-image galleries and promotional video links
 - Landing-page customization with eight section types
-- Dynamic registration forms with nine field types
+- Classic and modern landing-page templates with drag-and-drop ordering
+- Dynamic registration forms with image uploads and field limits
 - Free tickets with event and category capacity limits
-- Public event pages and confirmation emails
+- Public event pages, signed QR PDF tickets and confirmation emails
 - Participant search, filters, pagination, details and CSV export
+- Registration chart and staff-only site administration/takedown panel
 - Formula-injection protection in CSV exports
 
 ## Tech stack
@@ -26,6 +29,7 @@ configure dynamic registration forms, manage ticket capacity, and export partici
 | Frontend | Django templates, Bootstrap 5 and vanilla JavaScript |
 | Database | SQLite locally; PostgreSQL through `DATABASE_URL` in production |
 | Images | Django storage locally; Cloudinary in production |
+| Private registration uploads | Protected local filesystem storage |
 | Static files | WhiteNoise |
 | Email | Console locally; SMTP or Resend in production |
 
@@ -37,6 +41,7 @@ configure dynamic registration forms, manage ticket capacity, and export partici
 | `events` | Events, ticket categories, dashboard and ownership checks |
 | `builder` | Landing pages, sections and registration fields |
 | `registrations` | Public registration, capacity logic, participants and CSV |
+| `siteadmin` | Staff-only event overview and public-page takedown controls |
 
 ## Database schema
 
@@ -48,6 +53,7 @@ erDiagram
     EVENT ||--o{ REGISTRATION_FIELD : defines
     EVENT ||--o{ TICKET_CATEGORY : offers
     EVENT ||--o{ REGISTRATION : receives
+    EVENT ||--o{ EVENT_IMAGE : galleries
     TICKET_CATEGORY ||--o{ REGISTRATION : chosen
 
     ORGANIZATION {
@@ -61,6 +67,8 @@ erDiagram
         string name
         string slug UK
         string status
+        bool is_taken_down
+        string promo_video_url
         date event_date
         int max_registrations
     }
@@ -90,6 +98,8 @@ erDiagram
         string field_type
         bool is_required
         json options
+        int min_value
+        int max_value
     }
     REGISTRATION {
         int id PK
@@ -99,6 +109,11 @@ erDiagram
         string participant_name
         string participant_email
         json answers
+    }
+    EVENT_IMAGE {
+        int id PK
+        int event_id FK
+        string image
     }
 ```
 
@@ -140,6 +155,8 @@ confirmation emails print to the terminal.
 | `RESEND_API_KEY` | Optional Resend API email |
 | `DEFAULT_FROM_EMAIL` | Confirmation email sender |
 | `CLOUDINARY_URL` | Persistent image storage |
+| `SITE_URL` | Public base URL used in ticket emails |
+| `PRIVATE_UPLOAD_ROOT` | Private registration-image storage directory |
 
 ## Demo credentials
 
@@ -149,6 +166,12 @@ confirmation emails print to the terminal.
 
 Run `python manage.py seed_demo` to create this account and sample event.
 
+To grant a trusted organization staff access to `/siteadmin/`, use:
+
+```powershell
+python manage.py shell -c "from accounts.models import Organization; u=Organization.objects.get(email='staff@example.com'); u.is_staff=True; u.save(update_fields=['is_staff'])"
+```
+
 ## Assumptions and known limitations
 
 - Registration is free; no payment flow is included.
@@ -156,6 +179,9 @@ Run `python manage.py seed_demo` to create this account and sample event.
 - Event and ticket-category limits both apply; the lower remaining amount is enforced.
 - A ticket category with registrations cannot be deleted.
 - Custom answer content is stored as JSON and is not searchable.
+- Registration form images are limited to JPG/PNG/WEBP and 2 MB, and are served through owner-authorized downloads. Configure `PRIVATE_UPLOAD_ROOT` on a persistent private volume in production; these files are deliberately not stored in public Cloudinary media.
+- Staff accounts must have Django's `is_staff` flag to access `/siteadmin/`.
+- Signed QR ticket links expire after 30 days. Set `SITE_URL` to the public HTTPS origin before sending production emails.
 - CSV values beginning with `=`, `+`, `-`, `@`, tab or carriage return receive an apostrophe.
 - The live demo needs external PostgreSQL, Cloudinary and email configuration.
 

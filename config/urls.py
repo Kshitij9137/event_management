@@ -10,6 +10,7 @@ urlpatterns = [
     path("accounts/", include("accounts.urls")),
     path("dashboard/", include("events.urls")),
     path("dashboard/", include("builder.urls")),
+    path("siteadmin/", include("siteadmin.urls")),
     path("", include("registrations.urls")),
 ]
 

@@ -66,6 +66,21 @@
     </div>
 </header>
 
+{% if event.images.exists %}
+    <section class="py-4 bg-white"><div class="container">
+        <div class="row g-3">
+            {% for image in event.images.all %}
+                <div class="col-6 col-md-3"><img src="{{ image.image.url }}" class="img-fluid rounded w-100" alt="{{ event.name }} event photo" loading="lazy"></div>
+            {% endfor %}
+        </div>
+    </div></section>
+{% endif %}
+{% if event.promo_video_url %}
+    <section class="py-4"><div class="container text-center">
+        <a class="btn btn-outline-primary" href="{{ event.promo_video_url }}" target="_blank" rel="noopener noreferrer">Watch the event video</a>
+    </div></section>
+{% endif %}
+
 {% if landing.description %}
     <section class="py-5"><div class="container"><div class="lead">{{ landing.description|linebreaks }}</div></div></section>
 {% endif %}
@@ -88,7 +103,7 @@
                 {% if block_reason and not is_preview %}
                     <div class="alert alert-warning mb-0">{{ block_reason }}</div>
                 {% else %}
-                    <form method="post" action="{% if is_preview %}#{% else %}{% url 'registrations:event_page' event.slug %}{% endif %}" novalidate>
+                    <form method="post" enctype="multipart/form-data" action="{% if is_preview %}#{% else %}{% url 'registrations:event_page' event.slug %}{% endif %}" novalidate>
                         {% csrf_token %}
                         <fieldset {% if is_preview %}disabled{% endif %}>
                             {% include "partials/_form_fields.html" %}

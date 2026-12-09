@@ -23,7 +23,7 @@ CHOICE_TYPES = ("dropdown", "radio", "checkbox")
 
 
 class LandingPage(models.Model):
-    TEMPLATE_CHOICES = [("classic", "Classic")]
+    TEMPLATE_CHOICES = [("classic", "Classic"), ("modern", "Modern")]
 
     event = models.OneToOneField(
         Event, on_delete=models.CASCADE, related_name="landing_page"
@@ -92,6 +92,7 @@ class RegistrationField(models.Model):
         RADIO = "radio", "Radio buttons"
         CHECKBOX = "checkbox", "Checkboxes"
         DATE = "date", "Date"
+        FILE = "file", "File upload (image)"
 
     event = models.ForeignKey(
         Event, on_delete=models.CASCADE, related_name="registration_fields"
@@ -102,6 +103,8 @@ class RegistrationField(models.Model):
     )
     is_required = models.BooleanField(default=True)
     options = models.JSONField(default=list, blank=True)
+    min_value = models.IntegerField(null=True, blank=True)
+    max_value = models.IntegerField(null=True, blank=True)
     position = models.PositiveIntegerField(default=0)
     system_key = models.CharField(max_length=10, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -111,3 +114,21 @@ class RegistrationField(models.Model):
 
     def __str__(self):
         return f"{self.label} ({self.field_type})"
+
+    @property
+    def rule_summary(self):
+        low, high = self.min_value, self.max_value
+        if self.field_type == "file":
+            return "Image (JPG/PNG/WEBP), max 2 MB"
+        if low is None and high is None:
+            return ""
+        if self.field_type == "number":
+            if low is not None and high is not None:
+                return f"{low} to {high}"
+            return f"min {low}" if low is not None else f"max {high}"
+        parts = []
+        if low is not None:
+            parts.append(f"min {low}")
+        if high is not None:
+            parts.append(f"max {high}")
+        return ", ".join(parts) + " characters"

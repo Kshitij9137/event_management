@@ -8,6 +8,16 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("events/", views.event_list, name="list"),
     path("events/new/", views.event_create, name="create"),
+    path(
+        "events/new/<int:event_id>/step/<int:step>/",
+        views.event_create_step,
+        name="create_step",
+    ),
+    path(
+        "events/<int:event_id>/images/<int:image_id>/delete/",
+        views.event_image_delete,
+        name="image_delete",
+    ),
     path("events/<int:event_id>/", views.event_detail, name="detail"),
     path("events/<int:event_id>/edit/", views.event_edit, name="edit"),
     path("events/<int:event_id>/delete/", views.event_delete, name="delete"),

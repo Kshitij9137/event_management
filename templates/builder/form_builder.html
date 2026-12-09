@@ -16,16 +16,20 @@
     <div class="alert alert-info py-2">{{ registered_count }} people have already registered. Their saved answers are not changed when you edit the form.</div>
 {% endif %}
 
+<form id="field-order-form" method="post" action="{% url 'builder:field_reorder' event.id %}" class="d-none">
+    {% csrf_token %}<input type="hidden" name="ordered_ids">
+</form>
 <div class="card shadow-sm mb-3"><div class="table-responsive">
     <table class="table align-middle mb-0">
-        <thead><tr><th>Label</th><th>Type</th><th>Required</th><th>Options</th><th></th></tr></thead>
-        <tbody>
+        <thead><tr><th>Label</th><th>Type</th><th>Required</th><th>Options</th><th>Rules</th><th></th></tr></thead>
+        <tbody data-sortable data-sortable-form="field-order-form">
         {% for field in fields %}
-            <tr>
+            <tr draggable="true" data-sortable-item data-id="{{ field.id }}" style="cursor: grab">
                 <td>{{ field.label }} {% if field.system_key %}<span class="badge text-bg-secondary">Default</span>{% endif %}</td>
                 <td>{{ field.get_field_type_display }}</td>
                 <td>{% if field.is_required %}Yes{% else %}Optional{% endif %}</td>
                 <td class="small text-muted">{{ field.options|join:", " }}</td>
+                <td class="small text-muted">{{ field.rule_summary|default:"-" }}</td>
                 <td class="text-end">
                     <div class="d-flex gap-1 justify-content-end">
                         {% if not forloop.first %}<form method="post" action="{% url 'builder:field_move' event.id field.id 'up' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">&uarr;</button></form>{% endif %}

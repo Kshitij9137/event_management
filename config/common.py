@@ -45,3 +45,30 @@ class BootstrapFormMixin:
             widget.attrs["class"] = (
                 f"{widget.attrs.get('class', '')} {css_class}".strip()
             )
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleImageField(forms.ImageField):
+    widget = MultipleFileInput
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault(
+            "widget", MultipleFileInput(attrs={"multiple": True})
+        )
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        if not data:
+            return []
+        uploads = data if isinstance(data, (list, tuple)) else [data]
+        return [
+            check_image(super(MultipleImageField, self).clean(upload, initial))
+            for upload in uploads
+        ]
+
+
+def validate_upload_image(upload):
+    check_image(upload)

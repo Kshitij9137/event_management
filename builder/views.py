@@ -72,10 +72,16 @@ def builder_page(request, event_id):
 @login_required
 def preview(request, event_id):
     event = get_owned_event_or_404(request, event_id)
+    context = get_event_page_context(event, is_preview=True)
+    template = (
+        "public/event_page_modern.html"
+        if context["landing"].template_style == "modern"
+        else "public/event_page.html"
+    )
     return render(
         request,
-        "public/event_page.html",
-        get_event_page_context(event, is_preview=True),
+        template,
+        context,
     )
 
 
@@ -160,6 +166,24 @@ def section_move(request, event_id, section_id, direction):
     event = get_owned_event_or_404(request, event_id)
     section = _get_section(event, section_id)
     services.move_item(section, section.landing_page.sections, direction)
+    return redirect("builder:page", event_id=event.id)
+
+
+@login_required
+@require_POST
+def section_reorder(request, event_id):
+    event = get_owned_event_or_404(request, event_id)
+    try:
+        ordered_ids = [
+            int(value)
+            for value in request.POST.get("ordered_ids", "").split(",")
+            if value
+        ]
+        services.reorder_items(
+            event.landing_page.sections, ordered_ids
+        )
+    except ValueError:
+        messages.error(request, "The section order was invalid. Please retry.")
     return redirect("builder:page", event_id=event.id)
 
 
@@ -334,4 +358,20 @@ def field_move(request, event_id, field_id, direction):
     event = get_owned_event_or_404(request, event_id)
     field = _get_field(event, field_id)
     services.move_item(field, event.registration_fields, direction)
+    return redirect("builder:form", event_id=event.id)
+
+
+@login_required
+@require_POST
+def field_reorder(request, event_id):
+    event = get_owned_event_or_404(request, event_id)
+    try:
+        ordered_ids = [
+            int(value)
+            for value in request.POST.get("ordered_ids", "").split(",")
+            if value
+        ]
+        services.reorder_items(event.registration_fields, ordered_ids)
+    except ValueError:
+        messages.error(request, "The field order was invalid. Please retry.")
     return redirect("builder:form", event_id=event.id)

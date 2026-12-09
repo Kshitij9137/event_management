@@ -1,12 +1,23 @@
 import datetime
+import io
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.datastructures import MultiValueDict
+from PIL import Image
 
 from accounts.models import Organization
 
 from .forms import EventForm
-from .models import Event
+from .forms import MAX_GALLERY_IMAGES
+from .models import Event, EventImage
+
+
+def gallery_upload(name):
+    buffer = io.BytesIO()
+    Image.new("RGB", (4, 4), color="blue").save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
 
 
 class OwnershipTests(TestCase):
@@ -99,8 +110,38 @@ class OwnershipTests(TestCase):
         )
 
         event = Event.objects.get(name="New event")
-        self.assertRedirects(response, reverse("events:detail", args=[event.id]))
+        self.assertRedirects(
+            response,
+            reverse("events:create_step", args=[event.id, 2]),
+        )
         self.assertEqual(event.organization, self.org_a)
+        self.assertEqual(event.status, Event.Status.DRAFT)
+
+        response = self.client.post(
+            reverse("events:create_step", args=[event.id, 2]),
+            {
+                "organizer_name": "Org A",
+                "contact_email": "a@test.com",
+                "contact_phone": "",
+                "promo_video_url": "",
+            },
+        )
+        self.assertRedirects(
+            response,
+            reverse("events:create_step", args=[event.id, 3]),
+        )
+        response = self.client.post(
+            reverse("events:create_step", args=[event.id, 3]),
+            {
+                "max_registrations": 50,
+                "registration_start": "",
+                "registration_end": "",
+            },
+        )
+        self.assertRedirects(response, reverse("events:detail", args=[event.id]))
+        event.refresh_from_db()
+        self.assertEqual(event.organizer_name, "Org A")
+        self.assertEqual(event.contact_email, "a@test.com")
 
     def test_other_org_cannot_modify_ticket_category(self):
         ticket = self.event.ticket_categories.create(name="General", quantity=50)
@@ -174,3 +215,55 @@ class OwnershipTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("venue", form.errors)
         self.assertIn("end_time", form.errors)
+
+    def test_takedown_hides_public_page(self):
+        self.event.ticket_categories.create(name="General", quantity=5)
+        self.event.status = Event.Status.PUBLISHED
+        self.event.save()
+        self.client.force_login(self.org_a)
+        response = self.client.post(
+            reverse("events:action", args=[self.event.id, "takedown"])
+        )
+        self.assertEqual(response.status_code, 302)
+        self.event.refresh_from_db()
+        self.assertTrue(self.event.is_taken_down)
+        self.assertEqual(
+            self.client.get(
+                reverse("registrations:event_page", args=[self.event.slug])
+            ).status_code,
+            404,
+        )
+
+    def test_gallery_uploads_are_multiple_and_limited(self):
+        files = MultiValueDict(
+            {
+                "gallery": [
+                    gallery_upload("one.png"),
+                    gallery_upload("two.png"),
+                ]
+            }
+        )
+        form = EventForm(
+            data={},
+            files=files,
+            instance=self.event,
+            only=["gallery"],
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(len(form.cleaned_data["gallery"]), 2)
+
+        for index in range(MAX_GALLERY_IMAGES):
+            EventImage.objects.create(
+                event=self.event,
+                image=f"events/gallery/existing-{index}.png",
+            )
+        limited_form = EventForm(
+            data={},
+            files=MultiValueDict(
+                {"gallery": [gallery_upload("extra.png")]}
+            ),
+            instance=self.event,
+            only=["gallery"],
+        )
+        self.assertFalse(limited_form.is_valid())
+        self.assertIn("gallery", limited_form.errors)

@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "events",
     "builder",
     "registrations",
+    "siteadmin",
 ]
 
 MIDDLEWARE = [
@@ -101,6 +102,10 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+PRIVATE_UPLOAD_ROOT = Path(
+    os.getenv("PRIVATE_UPLOAD_ROOT") or BASE_DIR / "private_uploads"
+)
+SITE_URL = os.getenv("SITE_URL", "http://localhost:8000")
 
 # ---------- Messages (map Django "error" to Bootstrap "danger") ----------
 MESSAGE_TAGS = {message_constants.ERROR: "danger"}
