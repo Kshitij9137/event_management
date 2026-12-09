@@ -1,0 +1,7 @@
+<div class="row g-3">
+    {% for item in section.content.entries %}
+        <div class="col-md-6">
+            <div class="d-flex gap-2"><span class="accent fw-bold">&#10003;</span><span>{{ item.text }}</span></div>
+        </div>
+    {% endfor %}
+</div>

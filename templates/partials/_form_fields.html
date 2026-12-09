@@ -1,7 +1,8 @@
 {% if form.non_field_errors %}
-    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>
 {% endif %}
-{% for field in form %}
+{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+{% for field in form.visible_fields %}
     <div class="mb-3">
         {% if field.field.widget.input_type == "checkbox" %}
             <div class="form-check">

@@ -1,10 +1,14 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
+from django.db import transaction
+from django.db.models import Count, RestrictedError
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+
+from builder.services import ensure_event_builder
+from registrations.models import Registration
 
 from . import services
 from .forms import EventForm, TicketCategoryForm
@@ -16,6 +20,7 @@ from .permissions import get_event_ticket_or_404, get_owned_event_or_404
 def dashboard(request):
     today = timezone.localdate()
     events = Event.objects.filter(organization=request.user)
+    regs = Registration.objects.filter(event__organization=request.user)
     context = {
         "total_events": events.count(),
         "active_events": events.filter(
@@ -29,6 +34,10 @@ def dashboard(request):
         "past_events": events.filter(event_date__lt=today).order_by("-event_date")[
             :5
         ],
+        "total_registrations": regs.count(),
+        "recent_registrations": regs.select_related(
+            "event", "ticket_category"
+        )[:8],
     }
     return render(request, "dashboard/dashboard.html", context)
 
@@ -46,10 +55,15 @@ def event_create(request):
     if request.method == "POST":
         form = EventForm(request.POST, request.FILES)
         if form.is_valid():
-            event = form.save(commit=False)
-            event.organization = request.user
-            event.save()
-            messages.success(request, "Event created. Next, add ticket categories.")
+            with transaction.atomic():
+                event = form.save(commit=False)
+                event.organization = request.user
+                event.save()
+                ensure_event_builder(event)
+            messages.success(
+                request,
+                "Event created. Next, add ticket categories and build your page.",
+            )
             return redirect("events:detail", event_id=event.id)
     else:
         form = EventForm()
@@ -75,6 +89,7 @@ def event_detail(request, event_id):
             "event": event,
             "tickets": event.ticket_categories.all(),
             "block_reason": services.get_registration_block_reason(event),
+            "registered_count": event.registrations.count(),
         },
     )
 
@@ -198,8 +213,14 @@ def ticket_delete(request, event_id, ticket_id):
     event = get_owned_event_or_404(request, event_id)
     ticket = get_event_ticket_or_404(event, ticket_id)
     if request.method == "POST":
-        ticket.delete()
-        messages.success(request, "Ticket category deleted.")
+        try:
+            ticket.delete()
+            messages.success(request, "Ticket category deleted.")
+        except RestrictedError:
+            messages.error(
+                request,
+                "This ticket category already has registrations, so it can't be deleted.",
+            )
         return redirect("events:detail", event_id=event.id)
     return render(
         request,

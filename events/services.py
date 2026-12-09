@@ -7,6 +7,8 @@ def get_registration_block_reason(event, now=None):
     now = now or timezone.now()
     if event.status != Event.Status.PUBLISHED:
         return "This event is not open for registration."
+    if event.is_past:
+        return "This event has already taken place."
     if event.registrations_closed:
         return "Registrations have been closed by the organizer."
     if event.registration_start and now < event.registration_start:

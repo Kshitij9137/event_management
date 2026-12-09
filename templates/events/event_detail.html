@@ -10,7 +10,11 @@
             {% elif event.status == "cancelled" %}<span class="badge text-bg-danger fs-6">Cancelled</span>
             {% else %}<span class="badge text-bg-secondary fs-6">Draft</span>{% endif %}
         </h1>
-        <div class="text-muted">Public link: <code>/event/{{ event.slug }}/</code> (available in Phase 2)</div>
+        {% if event.status == "published" %}
+            <div class="text-muted">Public link: <code>{{ request.scheme }}://{{ request.get_host }}{% url 'registrations:event_page' event.slug %}</code></div>
+        {% else %}
+            <div class="text-muted">Publish the event to get its public link.</div>
+        {% endif %}
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-primary" href="{% url 'events:edit' event.id %}">Edit details</a>
@@ -43,6 +47,16 @@
         <a class="btn btn-danger" href="{% url 'events:delete' event.id %}">Delete</a>
     </div>
 </div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-outline-dark" href="{% url 'builder:page' event.id %}">Landing page builder</a>
+    <a class="btn btn-outline-dark" href="{% url 'builder:form' event.id %}">Registration form</a>
+    <a class="btn btn-outline-secondary" target="_blank" href="{% url 'builder:preview' event.id %}">Preview</a>
+    {% if event.status == "published" %}
+        <a class="btn btn-outline-success" target="_blank" href="{% url 'registrations:event_page' event.slug %}">Open public page</a>
+    {% endif %}
+</div>
+<p class="text-muted">Registrations so far: <strong>{{ registered_count }}</strong> / {{ event.max_registrations }}</p>
 
 {% if block_reason %}
     <div class="alert alert-info py-2">Registration status: {{ block_reason }}</div>

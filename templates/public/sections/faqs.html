@@ -1,0 +1,12 @@
+<div class="accordion" id="faq-{{ section.id }}">
+    {% for item in section.content.entries %}
+        <div class="accordion-item">
+            <h3 class="accordion-header">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq-{{ section.id }}-{{ forloop.counter }}">{{ item.question }}</button>
+            </h3>
+            <div id="faq-{{ section.id }}-{{ forloop.counter }}" class="accordion-collapse collapse" data-bs-parent="#faq-{{ section.id }}">
+                <div class="accordion-body">{{ item.answer|linebreaksbr }}</div>
+            </div>
+        </div>
+    {% endfor %}
+</div>

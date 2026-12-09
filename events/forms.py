@@ -59,6 +59,16 @@ class EventForm(BootstrapFormMixin, forms.ModelForm):
     def clean_logo(self):
         return check_image(self.cleaned_data.get("logo"))
 
+    def clean_max_registrations(self):
+        value = self.cleaned_data["max_registrations"]
+        if self.instance.pk:
+            current = self.instance.registrations.count()
+            if value < current:
+                raise forms.ValidationError(
+                    f"{current} people have already registered, so the limit can't be lower than that."
+                )
+        return value
+
     def clean(self):
         cleaned = super().clean()
         start = cleaned.get("start_time")
@@ -104,3 +114,13 @@ class TicketCategoryForm(BootstrapFormMixin, forms.ModelForm):
                 "This event already has a ticket category with that name."
             )
         return name
+
+    def clean_quantity(self):
+        value = self.cleaned_data["quantity"]
+        if self.instance.pk:
+            used = self.instance.registrations.count()
+            if value < used:
+                raise forms.ValidationError(
+                    f"{used} seats are already taken, so the quantity can't be lower than that."
+                )
+        return value

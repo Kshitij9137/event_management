@@ -1,3 +1,7 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import LandingPage, PageSection, RegistrationField
+
+admin.site.register(LandingPage)
+admin.site.register(PageSection)
+admin.site.register(RegistrationField)

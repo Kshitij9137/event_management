@@ -1,0 +1,14 @@
+{% load static %}
+<div class="row g-4 align-items-center text-center">
+    {% for item in section.content.entries %}
+        <div class="col-6 col-md-3">
+            {% if item.website %}<a href="{{ item.website }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none text-dark">{% endif %}
+            {% if item.image %}
+                <img src="{% get_media_prefix %}{{ item.image }}" alt="{{ item.name }}" class="img-fluid" style="max-height:70px">
+            {% else %}
+                <div class="fw-semibold">{{ item.name }}</div>
+            {% endif %}
+            {% if item.website %}</a>{% endif %}
+        </div>
+    {% endfor %}
+</div>

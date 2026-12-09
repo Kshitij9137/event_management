@@ -14,8 +14,7 @@
         <div class="text-muted small">Active events</div><div class="fs-2 fw-bold">{{ active_events }}</div>
     </div></div></div>
     <div class="col-md-4"><div class="card shadow-sm"><div class="card-body">
-        <div class="text-muted small">Total registrations</div><div class="fs-2 fw-bold">&mdash;</div>
-        <div class="small text-muted">Coming in Phase 2</div>
+        <div class="text-muted small">Total registrations</div><div class="fs-2 fw-bold">{{ total_registrations }}</div>
     </div></div></div>
 </div>
 
@@ -52,6 +51,15 @@
 
 <div class="card shadow-sm mt-3">
     <div class="card-header fw-semibold">Recent registrations</div>
-    <div class="card-body text-muted">Registrations will appear here once Phase 2 is built.</div>
+    <ul class="list-group list-group-flush">
+        {% for registration in recent_registrations %}
+            <li class="list-group-item d-flex justify-content-between">
+                <span>{{ registration.participant_name }} <span class="text-muted small">for {{ registration.event.name }} ({{ registration.ticket_category.name }})</span></span>
+                <span class="text-muted small">{{ registration.created_at|date:"d M, h:i A" }}</span>
+            </li>
+        {% empty %}
+            <li class="list-group-item text-muted">No registrations yet.</li>
+        {% endfor %}
+    </ul>
 </div>
 {% endblock %}

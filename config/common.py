@@ -33,7 +33,10 @@ class BootstrapFormMixin:
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             widget = field.widget
-            if isinstance(widget, forms.CheckboxInput):
+            if isinstance(widget, forms.HiddenInput):
+                continue
+            if isinstance(widget, (forms.CheckboxInput, forms.RadioSelect,
+                                   forms.CheckboxSelectMultiple)):
                 css_class = "form-check-input"
             elif isinstance(widget, (forms.Select, forms.SelectMultiple)):
                 css_class = "form-select"

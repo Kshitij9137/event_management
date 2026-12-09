@@ -1,0 +1,5 @@
+{% if section.content.note %}<p>{{ section.content.note }}</p>{% endif %}
+<ul class="list-unstyled fs-5">
+    {% if section.content.email %}<li>Email: <a href="mailto:{{ section.content.email }}">{{ section.content.email }}</a></li>{% endif %}
+    {% if section.content.phone %}<li>Phone: <a href="tel:{{ section.content.phone }}">{{ section.content.phone }}</a></li>{% endif %}
+</ul>

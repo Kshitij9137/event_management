@@ -1,0 +1,4 @@
+<div class="fs-5">{{ section.content.address|linebreaks }}</div>
+{% if section.content.map_link %}
+    <a class="btn btn-outline-dark" href="{{ section.content.map_link }}" target="_blank" rel="noopener noreferrer">Open in maps</a>
+{% endif %}

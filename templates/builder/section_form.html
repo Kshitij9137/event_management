@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Edit section{% endblock %}
+{% block content %}
+<a href="{% url 'builder:page' event.id %}" class="small">&larr; Back to page builder</a>
+<div class="card shadow-sm mt-2"><div class="card-body p-4">
+    <h1 class="h4 mb-3">Edit: {{ section.get_section_type_display }}</h1>
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {% include "partials/_form_fields.html" with form=meta_form %}
+        <hr>
+        {% if content_form %}
+            {% include "partials/_form_fields.html" with form=content_form %}
+        {% else %}
+            {{ formset.management_form }}
+            {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
+            <div id="formset-rows">
+                {% for form in formset %}{% include "builder/_formset_row.html" %}{% endfor %}
+            </div>
+            <button type="button" id="add-row" class="btn btn-outline-primary btn-sm mb-3">+ Add another row</button>
+            <template id="empty-form-template">
+                {% with form=formset.empty_form %}{% include "builder/_formset_row.html" %}{% endwith %}
+            </template>
+            <p class="text-muted small">To remove a row, tick its "Delete" box and save.</p>
+        {% endif %}
+        <div class="d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Save section</button>
+            <a class="btn btn-outline-secondary" href="{% url 'builder:page' event.id %}">Cancel</a>
+        </div>
+    </form>
+</div></div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/formset.js' %}"></script>{% endblock %}

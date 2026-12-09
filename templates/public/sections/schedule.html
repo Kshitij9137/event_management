@@ -1,0 +1,11 @@
+<div class="list-group">
+    {% for item in section.content.entries %}
+        <div class="list-group-item d-flex gap-3">
+            <div class="fw-bold accent" style="min-width:95px">{{ item.time }}</div>
+            <div>
+                <div class="fw-semibold">{{ item.title }}</div>
+                {% if item.description %}<div class="text-muted small">{{ item.description }}</div>{% endif %}
+            </div>
+        </div>
+    {% endfor %}
+</div>
