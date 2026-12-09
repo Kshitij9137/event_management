@@ -2,6 +2,7 @@ from django import forms
 
 from builder.models import RegistrationField
 from config.common import BootstrapFormMixin, validate_phone
+from events.models import TicketCategory
 
 
 class TicketChoiceField(forms.ModelChoiceField):
@@ -94,3 +95,45 @@ def build_registration_form(event, remaining=None):
     )
     form_class.registration_fields = registration_fields
     return form_class
+
+
+class ParticipantFilterForm(BootstrapFormMixin, forms.Form):
+    q = forms.CharField(
+        required=False,
+        max_length=100,
+        label="Search",
+        widget=forms.TextInput(
+            attrs={"placeholder": "Name, email, phone or ID"}
+        ),
+    )
+    ticket = forms.ModelChoiceField(
+        queryset=TicketCategory.objects.none(),
+        required=False,
+        empty_label="All tickets",
+        label="Ticket",
+    )
+    date_from = forms.DateField(
+        required=False,
+        label="From",
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+    date_to = forms.DateField(
+        required=False,
+        label="To",
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+
+    def __init__(self, *args, event, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["ticket"].queryset = event.ticket_categories.all()
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("date_from")
+        end = cleaned.get("date_to")
+        if start and end and start > end:
+            self.add_error(
+                "date_to",
+                "'To' date must be on or after the 'From' date.",
+            )
+        return cleaned

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ event.name }}{% endblock %}
 {% block content %}
-{% if event.banner %}<img src="{{ event.banner.url }}" class="img-fluid rounded mb-3 w-100" style="max-height:260px;object-fit:cover" alt="Event banner">{% endif %}
+{% if event.banner %}<img src="{{ event.banner.url }}" class="img-fluid rounded mb-3 w-100" style="max-height:260px;object-fit:cover" alt="Banner">{% endif %}
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
     <div>
@@ -17,52 +17,51 @@
         {% endif %}
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary" href="{% url 'events:edit' event.id %}">Edit details</a>
-
         {% if event.status == "draft" %}
-            <form method="post" action="{% url 'events:action' event.id 'publish' %}">{% csrf_token %}
-                <button class="btn btn-success" type="submit">Publish</button>
-            </form>
+            <form method="post" action="{% url 'events:action' event.id 'publish' %}">{% csrf_token %}<button class="btn btn-success" type="submit">Publish</button></form>
         {% elif event.status == "published" %}
-            <form method="post" action="{% url 'events:action' event.id 'unpublish' %}">{% csrf_token %}
-                <button class="btn btn-warning" type="submit">Unpublish</button>
-            </form>
+            <form method="post" action="{% url 'events:action' event.id 'unpublish' %}">{% csrf_token %}<button class="btn btn-warning" type="submit">Unpublish</button></form>
             {% if event.registrations_closed %}
-                <form method="post" action="{% url 'events:action' event.id 'reopen' %}">{% csrf_token %}
-                    <button class="btn btn-outline-success" type="submit">Reopen registrations</button>
-                </form>
+                <form method="post" action="{% url 'events:action' event.id 'reopen' %}">{% csrf_token %}<button class="btn btn-outline-success" type="submit">Reopen registrations</button></form>
             {% else %}
-                <form method="post" action="{% url 'events:action' event.id 'close' %}">{% csrf_token %}
-                    <button class="btn btn-outline-warning" type="submit">Close registrations</button>
-                </form>
+                <form method="post" action="{% url 'events:action' event.id 'close' %}">{% csrf_token %}<button class="btn btn-outline-warning" type="submit">Close registrations</button></form>
             {% endif %}
         {% endif %}
-
-        {% if event.status != "cancelled" %}
-            <form method="post" action="{% url 'events:action' event.id 'cancel' %}" onsubmit="return confirm('Cancel this event?');">
-                {% csrf_token %}
-                <button class="btn btn-outline-danger" type="submit">Cancel event</button>
-            </form>
-        {% endif %}
-        <a class="btn btn-danger" href="{% url 'events:delete' event.id %}">Delete</a>
     </div>
 </div>
 
 <div class="d-flex flex-wrap gap-2 mb-3">
-    <a class="btn btn-outline-dark" href="{% url 'builder:page' event.id %}">Landing page builder</a>
+    <a class="btn btn-outline-primary" href="{% url 'events:edit' event.id %}">Edit details</a>
+    <a class="btn btn-outline-dark" href="{% url 'builder:page' event.id %}">Landing page</a>
     <a class="btn btn-outline-dark" href="{% url 'builder:form' event.id %}">Registration form</a>
+    <a class="btn btn-outline-dark" href="{% url 'registrations:participants' event.id %}">Participants</a>
     <a class="btn btn-outline-secondary" target="_blank" href="{% url 'builder:preview' event.id %}">Preview</a>
     {% if event.status == "published" %}
         <a class="btn btn-outline-success" target="_blank" href="{% url 'registrations:event_page' event.slug %}">Open public page</a>
     {% endif %}
 </div>
-<p class="text-muted">Registrations so far: <strong>{{ registered_count }}</strong> / {{ event.max_registrations }}</p>
 
 {% if block_reason %}
     <div class="alert alert-info py-2">Registration status: {{ block_reason }}</div>
 {% else %}
     <div class="alert alert-success py-2">Registration is currently open.</div>
 {% endif %}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card shadow-sm"><div class="card-body">
+        <div class="text-muted small">Total registrations</div><div class="fs-3 fw-bold">{{ availability.total }}</div>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card shadow-sm"><div class="card-body">
+        <div class="text-muted small">Seats remaining</div>
+        <div class="fs-3 fw-bold">{{ availability.event_remaining }}<span class="fs-6 text-muted"> / {{ event.max_registrations }}</span></div>
+    </div></div></div>
+    <div class="col-md-6"><div class="card shadow-sm"><div class="card-body py-2">
+        <div class="text-muted small mb-1">Registrations per ticket category</div>
+        {% for row in availability.tickets %}
+            <div class="d-flex justify-content-between small"><span>{{ row.ticket.name }}</span><span>{{ row.used }} registered</span></div>
+        {% empty %}<span class="text-muted small">No ticket categories yet.</span>{% endfor %}
+    </div></div></div>
+</div>
 
 <div class="row g-3">
     <div class="col-lg-7">
@@ -76,32 +75,39 @@
                 <dt class="col-sm-4">Venue</dt><dd class="col-sm-8">{{ event.venue|default:"-" }}</dd>
                 <dt class="col-sm-4">Organizer</dt><dd class="col-sm-8">{{ event.organizer_name }}</dd>
                 <dt class="col-sm-4">Contact</dt><dd class="col-sm-8">{{ event.contact_email }} {{ event.contact_phone }}</dd>
-                <dt class="col-sm-4">Max registrations</dt><dd class="col-sm-8">{{ event.max_registrations }}</dd>
                 <dt class="col-sm-4">Registration window</dt>
                 <dd class="col-sm-8">{{ event.registration_start|date:"d M Y H:i"|default:"Anytime" }} to {{ event.registration_end|date:"d M Y H:i"|default:"Until event" }}</dd>
             </dl>
         </div></div>
     </div>
-
     <div class="col-lg-5">
-        <div class="card shadow-sm"><div class="card-body">
+        <div class="card shadow-sm mb-3"><div class="card-body">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <h2 class="h5 mb-0">Ticket categories</h2>
                 <a class="btn btn-sm btn-primary" href="{% url 'events:ticket_create' event.id %}">+ Add</a>
             </div>
-            {% for ticket in tickets %}
+            {% for row in availability.tickets %}
                 <div class="d-flex justify-content-between align-items-center border-bottom py-2">
-                    <div><strong>{{ ticket.name }}</strong> <span class="text-muted">&middot; {{ ticket.quantity }} seats</span>
-                        {% if ticket.description %}<div class="small text-muted">{{ ticket.description }}</div>{% endif %}
+                    <div><strong>{{ row.ticket.name }}</strong><span class="text-muted">&middot; {{ row.used }} / {{ row.ticket.quantity }} taken</span>
+                        {% if row.ticket.description %}<div class="small text-muted">{{ row.ticket.description }}</div>{% endif %}
                     </div>
                     <div class="d-flex gap-1">
-                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'events:ticket_edit' event.id ticket.id %}">Edit</a>
-                        <a class="btn btn-sm btn-outline-danger" href="{% url 'events:ticket_delete' event.id ticket.id %}">Delete</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'events:ticket_edit' event.id row.ticket.id %}">Edit</a>
+                        <a class="btn btn-sm btn-outline-danger" href="{% url 'events:ticket_delete' event.id row.ticket.id %}">Delete</a>
                     </div>
                 </div>
             {% empty %}
                 <p class="text-muted mb-0">No ticket categories yet. Add at least one before publishing.</p>
             {% endfor %}
+        </div></div>
+        <div class="card border-danger"><div class="card-body">
+            <h2 class="h6 text-danger">Danger zone</h2>
+            <div class="d-flex flex-wrap gap-2">
+                {% if event.status != "cancelled" %}
+                    <form method="post" action="{% url 'events:action' event.id 'cancel' %}" onsubmit="return confirm('Cancel this event? Its public page will go offline.');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Cancel event</button></form>
+                {% endif %}
+                <a class="btn btn-sm btn-danger" href="{% url 'events:delete' event.id %}">Delete event</a>
+            </div>
         </div></div>
     </div>
 </div>

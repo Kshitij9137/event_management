@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Participants: {{ event.name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a href="{% url 'events:detail' event.id %}" class="small">&larr; {{ event.name }}</a>
+        <h1 class="h3 mb-0">Participants</h1>
+    </div>
+    <a class="btn btn-success {% if not page.paginator.count %}disabled{% endif %}"
+       href="{% url 'registrations:participants_export' event.id %}{% if filter_query %}?{{ filter_query }}{% endif %}">
+        Export CSV{% if filters_active %} (filtered){% endif %}
+    </a>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card shadow-sm"><div class="card-body">
+        <div class="text-muted small">Total registrations</div><div class="fs-3 fw-bold">{{ availability.total }}</div>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card shadow-sm"><div class="card-body">
+        <div class="text-muted small">Seats remaining</div>
+        <div class="fs-3 fw-bold">{{ availability.event_remaining }}<span class="fs-6 text-muted"> / {{ event.max_registrations }}</span></div>
+    </div></div></div>
+    <div class="col-md-6"><div class="card shadow-sm"><div class="card-body py-2">
+        <div class="text-muted small mb-1">By ticket category</div>
+        {% for row in availability.tickets %}
+            <div class="d-flex justify-content-between small">
+                <span>{{ row.ticket.name }}</span><span>{{ row.used }} / {{ row.ticket.quantity }} &middot; {{ row.remaining }} left</span>
+            </div>
+        {% empty %}<span class="text-muted small">No ticket categories.</span>{% endfor %}
+    </div></div></div>
+</div>
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+    {% if form.errors %}
+        <div class="alert alert-danger py-2">
+            {% for field in form %}{% for error in field.errors %}<div>{{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+            {{ form.non_field_errors }}
+        </div>
+    {% endif %}
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4"><label class="form-label small mb-1">Search</label>{{ form.q }}</div>
+        <div class="col-md-2"><label class="form-label small mb-1">Ticket</label>{{ form.ticket }}</div>
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">From</label>{{ form.date_from }}</div>
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">To</label>{{ form.date_to }}</div>
+        <div class="col-md-2 d-flex gap-2">
+            <button class="btn btn-primary flex-fill" type="submit">Filter</button>
+            <a class="btn btn-outline-secondary" href="{% url 'registrations:participants' event.id %}">Clear</a>
+        </div>
+    </form>
+</div></div>
+
+{% if page.object_list %}
+<div class="card shadow-sm"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Reg. ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Ticket</th><th>Registered</th><th></th></tr></thead>
+        <tbody>
+        {% for registration in page %}
+            <tr>
+                <td><code>{{ registration.registration_id }}</code></td>
+                <td>{{ registration.participant_name }}</td>
+                <td>{{ registration.participant_email }}</td>
+                <td>{{ registration.participant_phone|default:"-" }}</td>
+                <td><span class="badge text-bg-light border">{{ registration.ticket_category.name }}</span></td>
+                <td class="text-nowrap">{{ registration.created_at|date:"d M Y, h:i A" }}</td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'registrations:participant_detail' event.id registration.id %}">View</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div></div>
+<div class="d-flex justify-content-between align-items-center mt-3">
+    <span class="text-muted small">{{ page.paginator.count }} participant{{ page.paginator.count|pluralize }}</span>
+    {% if page.paginator.num_pages > 1 %}
+    <nav class="d-flex align-items-center gap-2">
+        {% if page.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page.previous_page_number }}">&laquo; Previous</a>{% endif %}
+        <span class="small">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page.next_page_number }}">Next &raquo;</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% else %}
+    <div class="text-center text-muted py-5">
+        {% if filters_active %}
+            <p>No participants match these filters.</p>
+            <a class="btn btn-outline-secondary" href="{% url 'registrations:participants' event.id %}">Clear filters</a>
+        {% else %}
+            <p class="mb-1">No one has registered yet.</p>
+            <p class="small">Publish the event and share its public link to start collecting registrations.</p>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}

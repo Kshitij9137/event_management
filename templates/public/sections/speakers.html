@@ -1,9 +1,9 @@
-{% load static %}
+{% load builder_extras %}
 <div class="row g-4 text-center">
     {% for item in section.content.entries %}
         <div class="col-6 col-md-4 col-lg-3">
             {% if item.image %}
-                <img class="avatar mb-2" src="{% get_media_prefix %}{{ item.image }}" alt="{{ item.name }}">
+                <img class="avatar mb-2" src="{{ item.image|storage_url }}" alt="{{ item.name }}">
             {% else %}
                 <div class="avatar-ph mb-2">{{ item.name|first|upper }}</div>
             {% endif %}

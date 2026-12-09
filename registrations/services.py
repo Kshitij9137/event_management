@@ -1,7 +1,11 @@
+import csv
 import datetime
+import io
 
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import Count
+from django.db.models import Count, Q
+from django.http import HttpResponse
+from django.utils import timezone
 
 from builder import services as builder_services
 from events.models import Event, TicketCategory
@@ -155,3 +159,129 @@ def get_event_page_context(event, form=None, is_preview=False):
         "block_reason": block_reason,
         "is_preview": is_preview,
     }
+
+
+def filter_registrations(event, filters):
+    queryset = event.registrations.select_related("ticket_category")
+    query = (filters.get("q") or "").strip()
+    if query:
+        queryset = queryset.filter(
+            Q(participant_name__icontains=query)
+            | Q(participant_email__icontains=query)
+            | Q(participant_phone__icontains=query)
+            | Q(registration_id__icontains=query)
+        )
+    if filters.get("ticket"):
+        queryset = queryset.filter(ticket_category=filters["ticket"])
+    if filters.get("date_from"):
+        queryset = queryset.filter(
+            created_at__date__gte=filters["date_from"]
+        )
+    if filters.get("date_to"):
+        queryset = queryset.filter(created_at__date__lte=filters["date_to"])
+    return queryset.order_by("-created_at", "-id")
+
+
+def display_answers(registration):
+    rows = []
+    for answer in registration.answers:
+        value = answer.get("value")
+        if isinstance(value, list):
+            value = ", ".join(str(item) for item in value)
+        rows.append(
+            {
+                "label": answer.get("label", ""),
+                "value": (
+                    value
+                    if value not in (None, "")
+                    else "-"
+                ),
+            }
+        )
+    return rows
+
+
+CSV_DANGEROUS_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def safe_csv_value(value):
+    if value is None:
+        value = ""
+    elif isinstance(value, (list, tuple)):
+        value = "; ".join(str(item) for item in value)
+    else:
+        value = str(value)
+    if value.startswith(CSV_DANGEROUS_PREFIXES):
+        return "'" + value
+    return value
+
+
+def export_registrations_csv(event, queryset):
+    registrations = list(queryset)
+    system_ids = set(
+        event.registration_fields.exclude(system_key="")
+        .values_list("id", flat=True)
+    )
+    columns = {}
+    for field in (
+        event.registration_fields
+        .filter(system_key="")
+        .order_by("position", "id")
+    ):
+        columns[field.id] = field.label
+    for registration in registrations:
+        for answer in registration.answers:
+            field_id = answer.get("field_id")
+            if field_id not in system_ids and field_id not in columns:
+                columns[field_id] = answer.get("label", "")
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            safe_csv_value(header)
+            for header in [
+                "Registration ID",
+                "Name",
+                "Email",
+                "Phone",
+                "Ticket",
+                "Registered at",
+                *columns.values(),
+            ]
+        ]
+    )
+    for registration in registrations:
+        answers = {
+            answer.get("field_id"): answer.get("value")
+            for answer in registration.answers
+        }
+        registered_at = timezone.localtime(
+            registration.created_at
+        ).strftime("%Y-%m-%d %H:%M")
+        writer.writerow(
+            [
+                safe_csv_value(value)
+                for value in [
+                    registration.registration_id,
+                    registration.participant_name,
+                    registration.participant_email,
+                    registration.participant_phone,
+                    registration.ticket_category.name,
+                    registered_at,
+                    *[
+                        answers.get(field_id, "")
+                        for field_id in columns
+                    ],
+                ]
+            ]
+        )
+
+    response = HttpResponse(
+        buffer.getvalue().encode("utf-8-sig"),
+        content_type="text/csv; charset=utf-8",
+    )
+    response["Content-Disposition"] = (
+        f'attachment; filename="{event.slug}-participants.csv"'
+    )
+    return response

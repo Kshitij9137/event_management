@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from builder.services import ensure_event_builder
 from registrations.models import Registration
+from registrations.services import get_ticket_availability
 
 from . import services
 from .forms import EventForm, TicketCategoryForm
@@ -87,9 +88,8 @@ def event_detail(request, event_id):
         "events/event_detail.html",
         {
             "event": event,
-            "tickets": event.ticket_categories.all(),
+            "availability": get_ticket_availability(event),
             "block_reason": services.get_registration_block_reason(event),
-            "registered_count": event.registrations.count(),
         },
     )
 
@@ -124,15 +124,18 @@ def event_delete(request, event_id):
         event.delete()
         messages.success(request, "Event deleted.")
         return redirect("events:list")
+    count = event.registrations.count()
+    warning = (
+        f'"{event.name}" and its ticket categories will be permanently deleted.'
+    )
+    if count:
+        warning += f" This also deletes {count} participant registration(s)."
     return render(
         request,
         "confirm_delete.html",
         {
             "title": "Delete event?",
-            "message": (
-                f'"{event.name}" and all its ticket categories will be '
-                "permanently deleted."
-            ),
+            "message": warning,
             "cancel_url": f"/dashboard/events/{event.id}/",
         },
     )

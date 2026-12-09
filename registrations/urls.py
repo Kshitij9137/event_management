@@ -11,4 +11,19 @@ urlpatterns = [
         views.confirmation,
         name="confirmation",
     ),
+    path(
+        "dashboard/events/<int:event_id>/participants/",
+        views.participant_list,
+        name="participants",
+    ),
+    path(
+        "dashboard/events/<int:event_id>/participants/export/",
+        views.participant_export,
+        name="participants_export",
+    ),
+    path(
+        "dashboard/events/<int:event_id>/participants/<int:pk>/",
+        views.participant_detail,
+        name="participant_detail",
+    ),
 ]

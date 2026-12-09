@@ -1,16 +1,24 @@
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.urls import reverse
 
 from builder.services import ensure_event_builder
 from events.models import Event
+from events.permissions import get_owned_event_or_404
 
-from .forms import build_registration_form
+from .forms import build_registration_form, ParticipantFilterForm
 from .models import Registration
 from .services import (
     RegistrationError,
     get_event_page_context,
     get_ticket_availability,
     register_participant,
+    display_answers,
+    export_registrations_csv,
+    filter_registrations,
 )
 
 
@@ -69,5 +77,73 @@ def confirmation(request, slug, registration_id):
         {
             "registration": registration,
             "event": registration.event,
+        },
+    )
+
+
+PAGE_SIZE = 20
+
+
+@login_required
+def participant_list(request, event_id):
+    event = get_owned_event_or_404(request, event_id)
+    form = ParticipantFilterForm(request.GET, event=event)
+    filters = form.cleaned_data if form.is_valid() else {}
+    paginator = Paginator(
+        filter_registrations(event, filters),
+        PAGE_SIZE,
+    )
+    page = paginator.get_page(request.GET.get("page"))
+    params = request.GET.copy()
+    params.pop("page", None)
+    return render(
+        request,
+        "registrations/participants.html",
+        {
+            "event": event,
+            "form": form,
+            "page": page,
+            "filter_query": params.urlencode(),
+            "filters_active": any(filters.values()),
+            "availability": get_ticket_availability(event),
+        },
+    )
+
+
+@login_required
+def participant_export(request, event_id):
+    event = get_owned_event_or_404(request, event_id)
+    form = ParticipantFilterForm(request.GET, event=event)
+    if not form.is_valid():
+        messages.error(
+            request,
+            "Please fix the filters before exporting.",
+        )
+        url = reverse(
+            "registrations:participants",
+            args=[event.id],
+        )
+        return redirect(f"{url}?{request.GET.urlencode()}")
+    return export_registrations_csv(
+        event,
+        filter_registrations(event, form.cleaned_data),
+    )
+
+
+@login_required
+def participant_detail(request, event_id, pk):
+    event = get_owned_event_or_404(request, event_id)
+    registration = get_object_or_404(
+        Registration.objects.select_related("ticket_category"),
+        pk=pk,
+        event=event,
+    )
+    return render(
+        request,
+        "registrations/participant_detail.html",
+        {
+            "event": event,
+            "registration": registration,
+            "answers": display_answers(registration),
         },
     )
