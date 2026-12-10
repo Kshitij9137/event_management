@@ -267,3 +267,37 @@ class OwnershipTests(TestCase):
         )
         self.assertFalse(limited_form.is_valid())
         self.assertIn("gallery", limited_form.errors)
+
+    def test_edit_can_clear_banner_and_logo(self):
+        self.event.banner.save("banner.png", gallery_upload("banner.png"))
+        self.event.logo.save("logo.png", gallery_upload("logo.png"))
+        self.client.force_login(self.org_a)
+
+        response = self.client.post(
+            reverse("events:edit", args=[self.event.id]),
+            {
+                "name": self.event.name,
+                "description": self.event.description,
+                "category": self.event.category,
+                "event_date": self.event.event_date.isoformat(),
+                "start_time": self.event.start_time.strftime("%H:%M"),
+                "end_time": self.event.end_time.strftime("%H:%M"),
+                "is_online": "",
+                "venue": self.event.venue,
+                "organizer_name": self.event.organizer_name,
+                "contact_email": self.event.contact_email,
+                "contact_phone": self.event.contact_phone,
+                "banner-clear": "on",
+                "logo-clear": "on",
+                "max_registrations": self.event.max_registrations,
+                "registration_start": "",
+                "registration_end": "",
+            },
+        )
+
+        self.assertRedirects(
+            response, reverse("events:detail", args=[self.event.id])
+        )
+        self.event.refresh_from_db()
+        self.assertFalse(self.event.banner)
+        self.assertFalse(self.event.logo)

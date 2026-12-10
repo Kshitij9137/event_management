@@ -6,3 +6,5 @@ db.sqlite3
 media/
 private_uploads/
 staticfiles/
+.neon
+node_modules/

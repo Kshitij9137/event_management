@@ -36,9 +36,10 @@ def _save_event_form(form, event, user):
             return None
         for field_name in form._meta.fields:
             if field_name in form.cleaned_data:
-                setattr(
-                    event, field_name, form.cleaned_data[field_name]
-                )
+                value = form.cleaned_data[field_name]
+                if field_name in ("banner", "logo") and value is False:
+                    value = None
+                setattr(event, field_name, value)
         form.instance = event
         return form.save()
 

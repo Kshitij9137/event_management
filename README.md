@@ -3,9 +3,8 @@
 A Django application for organizations to create events, build public landing pages,
 configure dynamic registration forms, manage ticket capacity, and export participants.
 
-**Live demo:** Add your deployed URL here.
+**Live demo:** [https://event-management-3eay.onrender.com](https://event-management-3eay.onrender.com)
 
-**Demo video:** Add your Loom or YouTube link here.
 
 ## Features
 
@@ -158,19 +157,50 @@ confirmation emails print to the terminal.
 | `SITE_URL` | Public base URL used in ticket emails |
 | `PRIVATE_UPLOAD_ROOT` | Private registration-image storage directory |
 
+## Production deployment
+
+The live application is hosted on Render at
+[event-management-3eay.onrender.com](https://event-management-3eay.onrender.com).
+It uses the `my-first-project` Neon PostgreSQL project on its `production` branch.
+Cloudinary is configured for public event media, and Resend is configured for
+transactional email. Render environment variables hold the production settings;
+connection strings, API keys, and other secrets must not be committed to Git.
+
+Render builds and starts the Django service with:
+
+```text
+pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+gunicorn config.wsgi:application
+```
+
+The demo organization and sample event have been seeded in the production
+database, and a Django superuser has been created. The live flow has been tested
+for event publishing, image upload, visitor registration, confirmation email,
+ticket PDF download, and CSV export. Keep the administrator credentials private;
+do not add them to this README.
+
 ## Demo credentials
 
-| Role | Email | Password |
-|---|---|---|
-| Organization | `demo@example.com` | `DemoPass123!` |
+The `seed_demo` command uses these defaults unless `DEMO_EMAIL` or
+`DEMO_PASSWORD` is set:
 
-Run `python manage.py seed_demo` to create this account and sample event.
+| Account | Email | Password |
+|---|---|---|
+| Demo organization | `demo@example.com` | `DemoPass123!` |
+
+Run `python manage.py seed_demo` to create this account and sample event. These
+are public demo credentials; do not reuse them for an administrator account.
 
 To grant a trusted organization staff access to `/siteadmin/`, use:
 
 ```powershell
 python manage.py shell -c "from accounts.models import Organization; u=Organization.objects.get(email='staff@example.com'); u.is_staff=True; u.save(update_fields=['is_staff'])"
 ```
+
+## Features skipped or partially implemented
+
+- The platform has a staff-only administration panel for event takedown and platform-wide registration visibility, but organization activation/deactivation controls are not included.
+- Stripe and other payment flows are intentionally omitted because all event registrations are free.
 
 ## Assumptions and known limitations
 
